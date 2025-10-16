@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리말 품사 퀴즈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .target-word {
+            color: #2563eb; /* blue-600 */
+            font-weight: bold;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+        }
+        .correct {
+            animation: flash-green 1s;
+        }
+        .incorrect {
+            animation: flash-red 1s;
+        }
+        @keyframes flash-green {
+            0%, 100% { background-color: transparent; }
+            50% { background-color: #dcfce7; } /* green-100 */
+        }
+        @keyframes flash-red {
+            0%, 100% { background-color: transparent; }
+            50% { background-color: #fee2e2; } /* red-100 */
+        }
+        /* 버튼 비활성화 시 스타일 */
+        .option-btn:disabled {
+            background-color: #e5e7eb; /* gray-200 */
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .correct-answer-btn {
+            background-color: #22c55e !important; /* green-500 */
+            color: white !important;
+        }
+        .wrong-answer-btn {
+             background-color: #ef4444 !important; /* red-500 */
+            color: white !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div id="quiz-container" class="w-full max-w-2xl bg-white p-6 sm:p-8 rounded-2xl shadow-lg text-center">
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">우리말 품사 퀴즈 🧐</h1>
+        <p class="text-gray-500 mb-6">밑줄 친 단어의 품사를 맞춰보세요!</p>
+
+        <div id="score-board" class="text-right text-lg font-semibold text-indigo-600 mb-4">
+            점수: <span id="score">0</span>
+        </div>
+
+        <div class="bg-gray-50 p-6 rounded-lg mb-6 min-h-[100px] flex items-center justify-center">
+            <p id="sentence" class="text-xl sm:text-2xl leading-relaxed"></p>
+        </div>
+
+        <div id="options-grid" class="grid grid-cols-3 gap-3 mb-4">
+            <!-- 품사 버튼들은 JS로 생성됩니다 -->
+        </div>
+
+        <div id="feedback" class="min-h-[2rem] text-lg font-bold mb-4"></div>
+
+        <button id="next-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors duration-300 hidden">
+            다음 문제
+        </button>
+        
+        <div id="result-container" class="hidden text-center">
+             <h2 class="text-2xl font-bold text-gray-800 mb-4">퀴즈 완료!</h2>
+             <p class="text-xl mb-6">총 <span id="total-questions"></span>문제 중 <span id="final-score"></span>문제를 맞혔습니다!</p>
+             <button id="restart-btn" class="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                다시 시작하기
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const quizData = [
+            { sentence: "하늘이 아주 푸르다.", target: "하늘이", answer: "명사" },
+            { sentence: "그녀는 정말 예쁘다.", target: "정말", answer: "부사" },
+            { sentence: "우리는 어제 영화를 보았다.", target: "보았다", answer: "동사" },
+            { sentence: "이 책은 새 것이다.", target: "이", answer: "관형사" },
+            { sentence: "사과 다섯 개를 샀다.", target: "다섯", answer: "수사" },
+            { sentence: "이런, 지갑을 두고 왔네.", target: "이런", answer: "감탄사" },
+            { sentence: "너는 학생이고 나는 선생이다.", target: "이고", answer: "조사" },
+            { sentence: "그는 우리를 위해 희생했다.", target: "그는", answer: "대명사" },
+            { sentence: "그녀의 얼굴은 달처럼 아름답다.", target: "아름답다", answer: "형용사" },
+            { sentence: "할머니께서 과일을 주셨다.", target: "께서", answer: "조사" },
+            { sentence: "모든 학생이 운동장에 모였다.", target: "모든", answer: "관형사" },
+            { sentence: "나는 오직 너만 믿는다.", target: "오직", answer: "부사" },
+            { sentence: "셋째 아들이 제일 듬직하다.", target: "셋째", answer: "수사" },
+            { sentence: "와, 정말 멋진 광경이야!", target: "와", answer: "감탄사" },
+            { sentence: "우리가 누구인지 보여주자.", target: "누구", answer: "대명사" }
+        ];
+
+        const partsOfSpeech = ["명사", "대명사", "수사", "동사", "형용사", "관형사", "부사", "조사", "감탄사"];
+
+        // HTML 요소 선택
+        const sentenceEl = document.getElementById('sentence');
+        const optionsGridEl = document.getElementById('options-grid');
+        const feedbackEl = document.getElementById('feedback');
+        const nextBtn = document.getElementById('next-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const scoreEl = document.getElementById('score');
+        const quizContainer = document.getElementById('quiz-container');
+        const resultContainer = document.getElementById('result-container');
+        const totalQuestionsEl = document.getElementById('total-questions');
+        const finalScoreEl = document.getElementById('final-score');
+        
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let shuffledQuizData = [];
+
+        // 퀴즈 초기화 및 시작 함수
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            shuffledQuizData = [...quizData].sort(() => Math.random() - 0.5); // 문제 순서 섞기
+            
+            scoreEl.textContent = score;
+            resultContainer.classList.add('hidden');
+            quizContainer.querySelectorAll('h1, p, #score-board, .bg-gray-50, #options-grid, #feedback, #next-btn').forEach(el => el.style.display = '');
+            nextBtn.classList.add('hidden');
+
+            loadQuestion();
+        }
+
+        // 문제 불러오기 함수
+        function loadQuestion() {
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'min-h-[2rem] text-lg font-bold mb-4'; // 피드백 스타일 초기화
+            nextBtn.classList.add('hidden');
+
+            const currentQuestion = shuffledQuizData[currentQuestionIndex];
+            const sentenceHTML = currentQuestion.sentence.replace(
+                currentQuestion.target,
+                `<span class="target-word">${currentQuestion.target}</span>`
+            );
+            sentenceEl.innerHTML = sentenceHTML;
+            
+            renderOptions();
+        }
+        
+        // 품사 선택 버튼 생성 함수
+        function renderOptions() {
+            optionsGridEl.innerHTML = '';
+            partsOfSpeech.forEach(pos => {
+                const button = document.createElement('button');
+                button.textContent = pos;
+                button.classList.add('option-btn', 'py-3', 'px-2', 'rounded-lg', 'border', 'border-gray-300', 'bg-white', 'text-gray-700', 'hover:bg-gray-100', 'transition-colors', 'duration-200', 'font-semibold');
+                button.onclick = () => checkAnswer(pos, button);
+                optionsGridEl.appendChild(button);
+            });
+        }
+
+        // 답안 확인 함수
+        function checkAnswer(selectedPos, selectedButton) {
+            const currentQuestion = shuffledQuizData[currentQuestionIndex];
+            const isCorrect = selectedPos === currentQuestion.answer;
+            
+            // 모든 버튼 비활성화
+            const buttons = optionsGridEl.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                // 정답 버튼 표시
+                if (btn.textContent === currentQuestion.answer) {
+                    btn.classList.add('correct-answer-btn');
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+                scoreEl.textContent = score;
+                feedbackEl.textContent = '정답입니다! 🎉';
+                feedbackEl.classList.add('text-green-600');
+                quizContainer.classList.add('correct');
+            } else {
+                feedbackEl.innerHTML = `오답입니다. 정답은 <span class="font-bold text-blue-600">${currentQuestion.answer}</span> 입니다.`;
+                feedbackEl.classList.add('text-red-600');
+                selectedButton.classList.add('wrong-answer-btn');
+                quizContainer.classList.add('incorrect');
+            }
+
+            setTimeout(() => {
+                quizContainer.classList.remove('correct', 'incorrect');
+            }, 1000);
+
+            nextBtn.classList.remove('hidden');
+        }
+
+        // 다음 문제로 넘어가는 함수
+        function handleNextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < shuffledQuizData.length) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+        
+        // 결과 표시 함수
+        function showResults() {
+            totalQuestionsEl.textContent = shuffledQuizData.length;
+            finalScoreEl.textContent = score;
+            quizContainer.querySelectorAll('h1, p, #score-board, .bg-gray-50, #options-grid, #feedback, #next-btn').forEach(el => el.style.display = 'none');
+            resultContainer.classList.remove('hidden');
+        }
+
+        // 이벤트 리스너 연결
+        nextBtn.addEventListener('click', handleNextQuestion);
+        restartBtn.addEventListener('click', startQuiz);
+
+        // 퀴즈 시작
+        startQuiz();
+    </script>
+</body>
+</html>
